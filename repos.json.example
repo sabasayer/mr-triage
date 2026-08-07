@@ -1,4 +1,6 @@
 [
   "acme/apps/widgets-ui",
-  "acme/apps/viewer-ui"
+  { "path": "acme/apps/viewer-ui", "short": "VW" },
+  { "path": "acme/apps/prefetch-ui", "short": "PF" },
+  { "path": "acme/apps/nuxt-base", "short": "NX" }
 ]
