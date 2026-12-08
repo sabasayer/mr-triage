@@ -5,12 +5,15 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, extname } from "node:path";
 import { homedir } from "node:os";
+import { createLimiter } from "./limit.mjs";
 import { buildQuery, mapPullRequest, prKey } from "./github.mjs";
 import { repoKey, groupByRepo, isStringList, mrKey, consoleFeed } from "./view.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4931;
-const POLL_MS = 20_000;
+const POLL_MS = 60_000;
+const MAX_PARALLEL_GLAB = 6;
+const limitGlab = createLimiter(MAX_PARALLEL_GLAB);
 
 // Personal config/state lives outside the package install dir — required
 // once this runs via `npx mr-triage` (a fresh, throwaway cache dir each
@@ -19,12 +22,12 @@ const CONFIG_DIR = join(homedir(), ".mr-triage");
 const REPOS_FILE = join(CONFIG_DIR, "repos.json");
 
 function glabOnce(args) {
-  return new Promise((resolve, reject) => {
+  return limitGlab(() => new Promise((resolve, reject) => {
     execFile("glab", args, { maxBuffer: 1024 * 1024 * 32 }, (err, stdout, stderr) => {
       if (err) return reject(new Error(stderr || err.message));
       resolve(stdout);
     });
-  });
+  }));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -445,6 +448,10 @@ const server = createServer(async (req, res) => {
 });
 
 await migrateLegacyReposFile();
-refresh();
-setInterval(refresh, POLL_MS);
+(async () => {
+  for (;;) {
+    await refresh();
+    await sleep(POLL_MS);
+  }
+})();
 server.listen(PORT, () => console.log(`mr-triage → http://localhost:${PORT}`));
