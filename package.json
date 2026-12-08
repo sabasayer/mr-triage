@@ -26,6 +26,7 @@
     "server.mjs",
     "github.mjs",
     "view.mjs",
+    "limit.mjs",
     "public"
   ],
   "engines": {
